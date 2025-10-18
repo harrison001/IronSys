@@ -1,0 +1,58 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: 'ironsys-local'
+    environment: 'development'
+
+scrape_configs:
+  # Python API metrics
+  - job_name: 'python-api'
+    static_configs:
+      - targets: ['python-api:8000']
+    metrics_path: '/metrics'
+    scrape_interval: 10s
+
+  # Python Worker metrics
+  - job_name: 'python-worker'
+    static_configs:
+      - targets: ['python-worker:9090']
+    metrics_path: '/metrics'
+    scrape_interval: 10s
+
+  # Go API metrics
+  - job_name: 'go-api'
+    static_configs:
+      - targets: ['go-api:8000']
+    metrics_path: '/metrics'
+    scrape_interval: 10s
+
+  # Go Worker metrics
+  - job_name: 'go-worker'
+    static_configs:
+      - targets: ['go-worker:9090']
+    metrics_path: '/metrics'
+    scrape_interval: 10s
+
+  # Prometheus itself
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # Redis exporter (if added later)
+  - job_name: 'redis'
+    static_configs:
+      - targets: ['redis-exporter:9121']
+    scrape_interval: 30s
+
+  # Postgres exporter (if added later)
+  - job_name: 'postgres'
+    static_configs:
+      - targets: ['postgres-exporter:9187']
+    scrape_interval: 30s
+
+  # Kafka exporter (if added later)
+  - job_name: 'kafka'
+    static_configs:
+      - targets: ['kafka-exporter:9308']
+    scrape_interval: 30s
