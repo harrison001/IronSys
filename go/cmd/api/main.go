@@ -54,14 +54,25 @@ func main() {
 	handler := api.NewHandler(db, cache, producer)
 
 	// Setup Gin router
-	r := gin.Default()
+	r := gin.New()
 
-	// Routes
+	// Global middleware
+	r.Use(gin.Logger())
+	r.Use(gin.Recovery())
+	r.Use(api.CORSMiddleware())
+
+	// Routes without rate limiting
 	r.GET("/", handler.Root)
 	r.GET("/health", handler.HealthCheck)
 	r.GET("/metrics", handler.Metrics())
-	r.POST("/reserve", handler.ReserveSlot)
-	r.GET("/slots/:id", handler.GetSlot)
+
+	// Routes with rate limiting
+	protected := r.Group("/")
+	protected.Use(handler.RateLimitMiddleware())
+	{
+		protected.POST("/reserve", handler.ReserveSlot)
+		protected.GET("/slots/:id", handler.GetSlot)
+	}
 
 	// Start server
 	addr := fmt.Sprintf("%s:%s", cfg.APIHost, cfg.APIPort)

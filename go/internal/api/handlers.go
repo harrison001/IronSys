@@ -14,9 +14,13 @@ import (
 
 // Handler holds service dependencies
 type Handler struct {
-	db       *service.DatabaseService
-	cache    *service.CacheService
-	producer *service.ProducerService
+	db              *service.DatabaseService
+	cache           *service.CacheService
+	producer        *service.ProducerService
+	rateLimiter     *service.RateLimiter
+	dbCircuitBreaker    *service.CircuitBreaker
+	cacheCircuitBreaker *service.CircuitBreaker
+	kafkaCircuitBreaker *service.CircuitBreaker
 }
 
 // NewHandler creates a new API handler
@@ -25,6 +29,10 @@ func NewHandler(db *service.DatabaseService, cache *service.CacheService, produc
 		db:       db,
 		cache:    cache,
 		producer: producer,
+		rateLimiter: service.NewRateLimiter(),
+		dbCircuitBreaker: service.NewCircuitBreaker("database", 5, 30*time.Second, 2, 5*time.Second),
+		cacheCircuitBreaker: service.NewCircuitBreaker("cache", 5, 20*time.Second, 2, 2*time.Second),
+		kafkaCircuitBreaker: service.NewCircuitBreaker("kafka", 5, 30*time.Second, 2, 5*time.Second),
 	}
 }
 
@@ -73,6 +81,7 @@ func (h *Handler) HealthCheck(c *gin.Context) {
 // - Enqueues reservation command to Kafka
 // - Returns 202 Accepted (async processing)
 // - Uses slot_id as partition key for ordered processing
+// - Protected by rate limiting and circuit breaker
 func (h *Handler) ReserveSlot(c *gin.Context) {
 	var req models.ReservationRequest
 

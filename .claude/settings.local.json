@@ -2,7 +2,8 @@
   "permissions": {
     "allow": [
       "Bash(sudo mkdir:*)",
-      "Bash(sudo chown:*)"
+      "Bash(sudo chown:*)",
+      "Bash(git commit:*)"
     ],
     "deny": [],
     "ask": []

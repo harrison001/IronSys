@@ -205,6 +205,7 @@ class ReservationWorker:
         """
         Process a single reservation message
         Implements idempotency and cache refresh
+        With improved error handling and connection management
         """
         slot_id = message["slot_id"]
         user_id = message["user_id"]
@@ -213,8 +214,11 @@ class ReservationWorker:
 
         logger.debug(f"Processing reservation: slot={slot_id}, user={user_id}")
 
-        # Use database transaction for atomicity
-        async with db.acquire() as conn:
+        conn = None
+        try:
+            # Use database transaction for atomicity with timeout
+            conn = await asyncio.wait_for(db.acquire(), timeout=5.0)
+
             async with conn.transaction():
                 # Check idempotency - has this been processed already?
                 existing = await conn.fetchrow(
@@ -276,8 +280,20 @@ class ReservationWorker:
                     f"capacity={slot['reserved_count'] + 1}/{slot['capacity']}"
                 )
 
+        except asyncio.TimeoutError:
+            logger.error(f"Database connection timeout for reservation: {idempotency_key}")
+            raise
+        finally:
+            # Ensure connection is always released
+            if conn is not None:
+                await db.release(conn)
+
         # Refresh cache (Pillar 3: Read/Write Separation)
-        await self.refresh_slot_cache(slot_id)
+        # Use try-catch to prevent cache errors from failing the message
+        try:
+            await self.refresh_slot_cache(slot_id)
+        except Exception as e:
+            logger.error(f"Cache refresh failed (non-fatal): {e}")
 
     async def refresh_slot_cache(self, slot_id: str):
         """

@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: python-worker
+  namespace: ironsys
+  labels:
+    app: ironsys
+    component: worker
+    language: python
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: ironsys
+      component: worker
+      language: python
+  template:
+    metadata:
+      labels:
+        app: ironsys
+        component: worker
+        language: python
+    spec:
+      containers:
+      - name: worker
+        image: ironsys-python-worker:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: metrics
+          containerPort: 9090
+          protocol: TCP
+        envFrom:
+        - configMapRef:
+            name: ironsys-config
+        - secretRef:
+            name: ironsys-secrets
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "500m"
+          limits:
+            memory: "1Gi"
+            cpu: "1000m"
+        livenessProbe:
+          httpGet:
+            path: /metrics
+            port: metrics
+          initialDelaySeconds: 60
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 3

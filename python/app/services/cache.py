@@ -66,22 +66,30 @@ class CacheService:
         """
         Get value with Stale-While-Revalidate support
         Returns (value, is_stale)
+
+        Optimized with Redis Pipeline to reduce RTT
         """
         try:
-            # Try to get fresh data first
-            fresh_value = await self.client.get(key)
+            # Use pipeline to fetch both fresh and stale in one round trip
+            pipe = self.client.pipeline()
+            pipe.get(key)
+            pipe.get(f"{key}:stale")
+            results = await pipe.execute()
+
+            fresh_value, stale_value = results[0], results[1]
+
+            # Check fresh value first
             if fresh_value:
                 self._cache_hits += 1
                 return json.loads(fresh_value), False
 
-            # Try to get stale data
-            stale_key = f"{key}:stale"
-            stale_value = await self.client.get(stale_key)
+            # Fall back to stale value
             if stale_value:
                 self._swr_hits += 1
                 logger.debug(f"SWR hit for key: {key}")
                 return json.loads(stale_value), True
 
+            # Complete miss
             self._cache_misses += 1
             return None, False
 
