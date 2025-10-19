@@ -1,0 +1,47 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: ironsys-dev
+
+# Base resources
+resources:
+  - ../../base/namespace.yaml
+  - ../../base/configmap.yaml
+  - ../../base/secret.yaml
+  - ../../base/python-api-deployment.yaml
+  - ../../base/python-worker-deployment.yaml
+  - ../../base/python-api-service.yaml
+  - ../../base/ingress.yaml
+
+# Development-specific patches
+patchesStrategicMerge:
+  - deployment-patch.yaml
+
+# Common labels
+commonLabels:
+  environment: development
+  managed-by: kustomize
+
+# Image tags (use latest for development)
+images:
+  - name: ironsys/python-api
+    newTag: latest
+  - name: ironsys/python-worker
+    newTag: latest
+
+# ConfigMap generator for development config
+configMapGenerator:
+  - name: ironsys-dev-config
+    literals:
+      - LOG_LEVEL=DEBUG
+      - ENVIRONMENT=development
+      - METRICS_ENABLED=true
+      - TRACING_ENABLED=true
+      - TRACING_CONSOLE_EXPORT=true
+
+# Resource limits generator (lower for dev)
+replicas:
+  - name: python-api
+    count: 2
+  - name: python-worker
+    count: 1

@@ -1,0 +1,32 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: python-api-pdb
+  namespace: ironsys
+  labels:
+    app: ironsys
+    component: api
+spec:
+  minAvailable: 3
+  selector:
+    matchLabels:
+      app: ironsys
+      component: api
+  unhealthyPodEvictionPolicy: AlwaysAllow
+
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: python-worker-pdb
+  namespace: ironsys
+  labels:
+    app: ironsys
+    component: worker
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: ironsys
+      component: worker
+  unhealthyPodEvictionPolicy: AlwaysAllow

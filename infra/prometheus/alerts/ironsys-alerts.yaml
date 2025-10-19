@@ -1,0 +1,397 @@
+groups:
+  - name: ironsys_api_alerts
+    interval: 30s
+    rules:
+      # High error rate
+      - alert: HighAPIErrorRate
+        expr: |
+          (
+            sum(rate(ironsys_requests_total{status=~"5.."}[5m])) by (endpoint)
+            /
+            sum(rate(ironsys_requests_total[5m])) by (endpoint)
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+          component: api
+        annotations:
+          summary: "High API error rate on {{ $labels.endpoint }}"
+          description: "Error rate is {{ $value | humanizePercentage }} on endpoint {{ $labels.endpoint }} (threshold: 5%)"
+
+      # High latency
+      - alert: HighAPILatency
+        expr: |
+          histogram_quantile(0.95,
+            sum(rate(ironsys_request_duration_seconds_bucket[5m])) by (endpoint, le)
+          ) > 1.0
+        for: 10m
+        labels:
+          severity: warning
+          component: api
+        annotations:
+          summary: "High API latency on {{ $labels.endpoint }}"
+          description: "P95 latency is {{ $value }}s on endpoint {{ $labels.endpoint }} (threshold: 1s)"
+
+      # Critical latency
+      - alert: CriticalAPILatency
+        expr: |
+          histogram_quantile(0.95,
+            sum(rate(ironsys_request_duration_seconds_bucket[5m])) by (endpoint, le)
+          ) > 3.0
+        for: 5m
+        labels:
+          severity: critical
+          component: api
+        annotations:
+          summary: "Critical API latency on {{ $labels.endpoint }}"
+          description: "P95 latency is {{ $value }}s on endpoint {{ $labels.endpoint }} (threshold: 3s)"
+
+      # Low throughput
+      - alert: LowAPIThroughput
+        expr: |
+          sum(rate(ironsys_requests_total[5m])) by (endpoint) < 1
+        for: 15m
+        labels:
+          severity: info
+          component: api
+        annotations:
+          summary: "Low API throughput on {{ $labels.endpoint }}"
+          description: "Request rate is {{ $value }} req/s on endpoint {{ $labels.endpoint }}"
+
+  - name: ironsys_cache_alerts
+    interval: 30s
+    rules:
+      # Low cache hit rate
+      - alert: LowCacheHitRate
+        expr: |
+          (
+            sum(rate(ironsys_cache_hits_total{type="fresh"}[10m]))
+            /
+            sum(rate(ironsys_cache_hits_total[10m]))
+          ) < 0.7
+        for: 15m
+        labels:
+          severity: warning
+          component: cache
+        annotations:
+          summary: "Low cache hit rate"
+          description: "Cache hit rate is {{ $value | humanizePercentage }} (threshold: 70%)"
+
+      # High stale cache usage
+      - alert: HighStaleCacheUsage
+        expr: |
+          (
+            sum(rate(ironsys_cache_hits_total{type="stale"}[10m]))
+            /
+            sum(rate(ironsys_cache_hits_total{type=~"fresh|stale"}[10m]))
+          ) > 0.3
+        for: 15m
+        labels:
+          severity: warning
+          component: cache
+        annotations:
+          summary: "High stale cache usage"
+          description: "Stale cache usage is {{ $value | humanizePercentage }} (threshold: 30%)"
+
+      # Cache unavailable
+      - alert: CacheUnavailable
+        expr: |
+          up{job="ironsys-cache"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          component: cache
+        annotations:
+          summary: "Cache service unavailable"
+          description: "Redis cache is down or unreachable"
+
+  - name: ironsys_database_alerts
+    interval: 30s
+    rules:
+      # Database connection pool exhausted
+      - alert: DatabasePoolExhausted
+        expr: |
+          ironsys_active_connections > 18
+        for: 5m
+        labels:
+          severity: critical
+          component: database
+        annotations:
+          summary: "Database connection pool near exhaustion"
+          description: "Active connections: {{ $value }} (pool size: 20)"
+
+      # Database unavailable
+      - alert: DatabaseUnavailable
+        expr: |
+          up{job="ironsys-database"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          component: database
+        annotations:
+          summary: "Database unavailable"
+          description: "PostgreSQL database is down or unreachable"
+
+      # Slow queries
+      - alert: SlowDatabaseQueries
+        expr: |
+          rate(pg_stat_statements_mean_exec_time_seconds[5m]) > 0.5
+        for: 10m
+        labels:
+          severity: warning
+          component: database
+        annotations:
+          summary: "Slow database queries detected"
+          description: "Mean query execution time is {{ $value }}s (threshold: 0.5s)"
+
+  - name: ironsys_kafka_alerts
+    interval: 30s
+    rules:
+      # High Kafka message send failures
+      - alert: HighKafkaFailureRate
+        expr: |
+          (
+            sum(rate(ironsys_kafka_messages_sent_total{status="failed"}[5m]))
+            /
+            sum(rate(ironsys_kafka_messages_sent_total[5m]))
+          ) > 0.01
+        for: 5m
+        labels:
+          severity: critical
+          component: kafka
+        annotations:
+          summary: "High Kafka message failure rate"
+          description: "Kafka failure rate is {{ $value | humanizePercentage }} (threshold: 1%)"
+
+      # Consumer lag
+      - alert: HighConsumerLag
+        expr: |
+          kafka_consumer_lag > 1000
+        for: 10m
+        labels:
+          severity: warning
+          component: kafka
+        annotations:
+          summary: "High Kafka consumer lag"
+          description: "Consumer lag is {{ $value }} messages (threshold: 1000)"
+
+      # Critical consumer lag
+      - alert: CriticalConsumerLag
+        expr: |
+          kafka_consumer_lag > 10000
+        for: 5m
+        labels:
+          severity: critical
+          component: kafka
+        annotations:
+          summary: "Critical Kafka consumer lag"
+          description: "Consumer lag is {{ $value }} messages (threshold: 10000)"
+
+      # Kafka unavailable
+      - alert: KafkaUnavailable
+        expr: |
+          up{job="ironsys-kafka"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          component: kafka
+        annotations:
+          summary: "Kafka unavailable"
+          description: "Kafka broker is down or unreachable"
+
+  - name: ironsys_circuit_breaker_alerts
+    interval: 30s
+    rules:
+      # Circuit breaker open
+      - alert: CircuitBreakerOpen
+        expr: |
+          ironsys_circuit_breaker_state{state="open"} == 1
+        for: 5m
+        labels:
+          severity: critical
+          component: circuit_breaker
+        annotations:
+          summary: "Circuit breaker open for {{ $labels.service }}"
+          description: "Circuit breaker for {{ $labels.service }} has been open for 5 minutes"
+
+      # High circuit breaker failure rate
+      - alert: HighCircuitBreakerFailureRate
+        expr: |
+          rate(ironsys_circuit_breaker_failures_total[5m]) > 10
+        for: 5m
+        labels:
+          severity: warning
+          component: circuit_breaker
+        annotations:
+          summary: "High circuit breaker failure rate for {{ $labels.service }}"
+          description: "Failure rate is {{ $value }} failures/s for {{ $labels.service }}"
+
+  - name: ironsys_rate_limiter_alerts
+    interval: 30s
+    rules:
+      # High rate limiting
+      - alert: HighRateLimiting
+        expr: |
+          rate(ironsys_rate_limiter_requests_total{action="rejected"}[5m]) > 50
+        for: 10m
+        labels:
+          severity: warning
+          component: rate_limiter
+        annotations:
+          summary: "High rate limiting on {{ $labels.limiter_type }}"
+          description: "Rate limiting {{ $value }} req/s on {{ $labels.limiter_type }}"
+
+      # Critical rate limiting (possible attack)
+      - alert: CriticalRateLimiting
+        expr: |
+          rate(ironsys_rate_limiter_requests_total{action="rejected"}[5m]) > 500
+        for: 2m
+        labels:
+          severity: critical
+          component: rate_limiter
+        annotations:
+          summary: "Critical rate limiting on {{ $labels.limiter_type }}"
+          description: "Rate limiting {{ $value }} req/s on {{ $labels.limiter_type }} - possible attack"
+
+  - name: ironsys_outbox_alerts
+    interval: 30s
+    rules:
+      # High outbox pending events
+      - alert: HighOutboxPendingEvents
+        expr: |
+          ironsys_outbox_pending_events > 1000
+        for: 15m
+        labels:
+          severity: warning
+          component: outbox
+        annotations:
+          summary: "High number of pending outbox events"
+          description: "{{ $value }} events pending in outbox (threshold: 1000)"
+
+      # Critical outbox pending events
+      - alert: CriticalOutboxPendingEvents
+        expr: |
+          ironsys_outbox_pending_events > 10000
+        for: 5m
+        labels:
+          severity: critical
+          component: outbox
+        annotations:
+          summary: "Critical number of pending outbox events"
+          description: "{{ $value }} events pending in outbox (threshold: 10000)"
+
+      # Outbox publishing failures
+      - alert: OutboxPublishingFailures
+        expr: |
+          rate(ironsys_outbox_events_failed_total[5m]) > 1
+        for: 10m
+        labels:
+          severity: warning
+          component: outbox
+        annotations:
+          summary: "Outbox publishing failures"
+          description: "{{ $value }} events/s failing to publish"
+
+      # Old pending events
+      - alert: OldOutboxPendingEvents
+        expr: |
+          time() - ironsys_outbox_oldest_pending_timestamp > 3600
+        for: 5m
+        labels:
+          severity: critical
+          component: outbox
+        annotations:
+          summary: "Old events in outbox"
+          description: "Oldest pending event is {{ $value | humanizeDuration }} old (threshold: 1h)"
+
+  - name: ironsys_pod_alerts
+    interval: 30s
+    rules:
+      # Pod not ready
+      - alert: PodNotReady
+        expr: |
+          kube_pod_status_phase{namespace="ironsys", phase!="Running"} == 1
+        for: 5m
+        labels:
+          severity: warning
+          component: kubernetes
+        annotations:
+          summary: "Pod {{ $labels.pod }} not ready"
+          description: "Pod {{ $labels.pod }} in namespace {{ $labels.namespace }} is in {{ $labels.phase }} phase"
+
+      # Pod restart loop
+      - alert: PodRestartLoop
+        expr: |
+          rate(kube_pod_container_status_restarts_total{namespace="ironsys"}[15m]) > 0.1
+        for: 5m
+        labels:
+          severity: critical
+          component: kubernetes
+        annotations:
+          summary: "Pod {{ $labels.pod }} restarting frequently"
+          description: "Pod {{ $labels.pod }} has restarted {{ $value }} times in the last 15 minutes"
+
+      # High memory usage
+      - alert: HighPodMemoryUsage
+        expr: |
+          (
+            container_memory_working_set_bytes{namespace="ironsys"}
+            /
+            container_spec_memory_limit_bytes{namespace="ironsys"}
+          ) > 0.9
+        for: 10m
+        labels:
+          severity: warning
+          component: kubernetes
+        annotations:
+          summary: "High memory usage in {{ $labels.pod }}"
+          description: "Memory usage is {{ $value | humanizePercentage }} in pod {{ $labels.pod }}"
+
+      # High CPU usage
+      - alert: HighPodCPUUsage
+        expr: |
+          (
+            rate(container_cpu_usage_seconds_total{namespace="ironsys"}[5m])
+            /
+            container_spec_cpu_quota{namespace="ironsys"} * 100000
+          ) > 0.9
+        for: 10m
+        labels:
+          severity: warning
+          component: kubernetes
+        annotations:
+          summary: "High CPU usage in {{ $labels.pod }}"
+          description: "CPU usage is {{ $value | humanizePercentage }} in pod {{ $labels.pod }}"
+
+  - name: ironsys_slo_alerts
+    interval: 30s
+    rules:
+      # SLO: Availability < 99.9%
+      - alert: SLOAvailabilityBreach
+        expr: |
+          (
+            sum(rate(ironsys_requests_total{status!~"5.."}[1h]))
+            /
+            sum(rate(ironsys_requests_total[1h]))
+          ) < 0.999
+        for: 5m
+        labels:
+          severity: critical
+          component: slo
+        annotations:
+          summary: "SLO availability breach"
+          description: "Availability is {{ $value | humanizePercentage }} (SLO: 99.9%)"
+
+      # SLO: Latency P95 > 500ms
+      - alert: SLOLatencyBreach
+        expr: |
+          histogram_quantile(0.95,
+            sum(rate(ironsys_request_duration_seconds_bucket[1h])) by (le)
+          ) > 0.5
+        for: 5m
+        labels:
+          severity: critical
+          component: slo
+        annotations:
+          summary: "SLO latency breach"
+          description: "P95 latency is {{ $value }}s (SLO: 500ms)"

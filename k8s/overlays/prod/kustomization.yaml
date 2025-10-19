@@ -1,0 +1,50 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: ironsys
+
+# Base resources
+resources:
+  - ../../base/namespace.yaml
+  - ../../base/configmap.yaml
+  - ../../base/secret.yaml
+  - ../../base/python-api-deployment.yaml
+  - ../../base/python-worker-deployment.yaml
+  - ../../base/python-api-service.yaml
+  - ../../base/ingress.yaml
+  - ../../base/hpa.yaml
+  - pod-disruption-budget.yaml
+  - network-policy.yaml
+
+# Production-specific patches
+patchesStrategicMerge:
+  - deployment-patch.yaml
+  - configmap-patch.yaml
+
+# Common labels
+commonLabels:
+  environment: production
+  managed-by: kustomize
+
+# Image tags (override with production versions)
+images:
+  - name: ironsys/python-api
+    newTag: v1.3.0
+  - name: ironsys/python-worker
+    newTag: v1.3.0
+
+# ConfigMap generator for production config
+configMapGenerator:
+  - name: ironsys-prod-config
+    literals:
+      - LOG_LEVEL=INFO
+      - ENVIRONMENT=production
+      - METRICS_ENABLED=true
+      - TRACING_ENABLED=true
+
+# Resource limits generator
+replicas:
+  - name: python-api
+    count: 5
+  - name: python-worker
+    count: 4

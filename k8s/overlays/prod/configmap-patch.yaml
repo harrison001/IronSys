@@ -1,0 +1,69 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ironsys-config
+data:
+  # Production configuration
+  LOG_LEVEL: "INFO"
+  ENVIRONMENT: "production"
+
+  # API settings
+  API_HOST: "0.0.0.0"
+  API_PORT: "8000"
+  API_WORKERS: "4"
+
+  # Database settings (production pool sizes)
+  DB_POOL_SIZE: "20"
+  DB_MAX_OVERFLOW: "10"
+  DB_POOL_TIMEOUT: "30"
+  DB_POOL_RECYCLE: "3600"
+
+  # Redis settings (production pool)
+  REDIS_POOL_MAX_CONNECTIONS: "100"
+  REDIS_POOL_MIN_IDLE: "10"
+  REDIS_SOCKET_TIMEOUT: "5"
+  REDIS_SOCKET_CONNECT_TIMEOUT: "5"
+
+  # Cache settings (longer TTLs for production)
+  CACHE_TTL_SECONDS: "300"
+  CACHE_SWR_STALE_SECONDS: "600"
+
+  # Kafka settings (production optimizations)
+  KAFKA_TOPIC: "reservations"
+  KAFKA_CONSUMER_GROUP: "ironsys-workers-prod"
+  KAFKA_AUTO_OFFSET_RESET: "earliest"
+  KAFKA_ENABLE_AUTO_COMMIT: "false"
+  KAFKA_MAX_POLL_RECORDS: "100"
+  KAFKA_SESSION_TIMEOUT_MS: "30000"
+  KAFKA_HEARTBEAT_INTERVAL_MS: "10000"
+  KAFKA_MAX_POLL_INTERVAL_MS: "300000"
+
+  # Circuit breaker settings (production-tuned)
+  CIRCUIT_BREAKER_FAILURE_THRESHOLD: "5"
+  CIRCUIT_BREAKER_RECOVERY_TIMEOUT: "60"
+  CIRCUIT_BREAKER_SUCCESS_THRESHOLD: "3"
+  CIRCUIT_BREAKER_TIMEOUT: "10"
+
+  # Rate limiting (production limits)
+  RATE_LIMIT_IP_RATE: "100.0"
+  RATE_LIMIT_IP_CAPACITY: "200.0"
+  RATE_LIMIT_USER_RATE: "20.0"
+  RATE_LIMIT_USER_CAPACITY: "40.0"
+  RATE_LIMIT_ENDPOINT_RESERVE_RATE: "1000.0"
+  RATE_LIMIT_ENDPOINT_RESERVE_CAPACITY: "2000.0"
+  RATE_LIMIT_ENDPOINT_SLOTS_RATE: "5000.0"
+  RATE_LIMIT_ENDPOINT_SLOTS_CAPACITY: "10000.0"
+
+  # Monitoring and observability
+  METRICS_ENABLED: "true"
+  TRACING_ENABLED: "true"
+  OTLP_ENDPOINT: "http://otel-collector.monitoring:4317"
+  TRACING_CONSOLE_EXPORT: "false"
+
+  # Outbox pattern settings
+  OUTBOX_POLL_INTERVAL: "5"
+  OUTBOX_BATCH_SIZE: "100"
+
+  # Worker settings
+  WORKER_CONCURRENCY: "10"
+  WORKER_GRACEFUL_SHUTDOWN_TIMEOUT: "30"
